@@ -1,0 +1,20 @@
+{
+  "name": "medismart",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "apps/api",
+    "apps/web"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n api,web -c blue,green \"npm run dev -w @medismart/api\" \"npm run dev -w @medismart/web\"",
+    "build": "npm run build -w @medismart/api && npm run build -w @medismart/web",
+    "test": "npm run test -w @medismart/api",
+    "db:push": "npm run db:push -w @medismart/api",
+    "db:seed": "npm run db:seed -w @medismart/api"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "rollup": "npm:@rollup/wasm-node@^4.68.6"
+  }
+}

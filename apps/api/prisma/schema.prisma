@@ -1,0 +1,238 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  OWNER
+  PHARMACIST
+  BILLING
+  INVENTORY
+}
+
+enum BatchStatus {
+  ACTIVE
+  QUARANTINED
+  RECALLED
+  BLOCKED
+}
+
+enum PaymentMethod {
+  CASH
+  UPI
+  CARD
+  OTHER
+}
+
+model Branch {
+  id        String     @id @default(cuid())
+  name      String
+  users     User[]
+  medicines Medicine[]
+  batches   Batch[]
+  sales     Sale[]
+  purchases Purchase[]
+  createdAt DateTime   @default(now())
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(BILLING)
+  branchId     String
+  branch       Branch   @relation(fields: [branchId], references: [id])
+  createdAt    DateTime @default(now())
+  auditLogs    AuditLog[]
+  sales        Sale[]
+}
+
+model Medicine {
+  id             String   @id @default(cuid())
+  branchId       String
+  branch         Branch   @relation(fields: [branchId], references: [id])
+  name           String
+  genericName    String?
+  brand          String?
+  composition    String?
+  category       String?
+  manufacturer   String?
+  medicineType   String?
+  strength       String?
+  unit           String   @default("strip")
+  packSize       String?
+  barcode        String?
+  hsnCode        String?
+  gstRate        Float    @default(0)
+  mrpPaise       Int      @default(0)
+  reorderLevel   Int      @default(0)
+  minStock       Int      @default(0)
+  maxStock       Int      @default(0)
+  prescription   String   @default("OTC")
+  storage        String?
+  description    String?
+  archivedAt     DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  batches        Batch[]
+  saleItems      SaleItem[]
+  purchaseItems  PurchaseItem[]
+  stockMovements StockMovement[]
+
+  @@unique([branchId, barcode])
+  @@index([branchId, name])
+}
+
+model Supplier {
+  id            String     @id @default(cuid())
+  name          String
+  companyName   String?
+  contactPerson String?
+  phone         String?
+  email         String?
+  address       String?
+  gstin         String?
+  drugLicense   String?
+  paymentTerms  String?
+  purchases     Purchase[]
+  batches       Batch[]
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+}
+
+model Batch {
+  id             String      @id @default(cuid())
+  branchId       String
+  branch         Branch      @relation(fields: [branchId], references: [id])
+  medicineId     String
+  medicine       Medicine    @relation(fields: [medicineId], references: [id])
+  supplierId     String?
+  supplier       Supplier?   @relation(fields: [supplierId], references: [id])
+  batchNumber    String
+  manufactureDate DateTime?
+  expiryDate     DateTime
+  quantity       Int         @default(0)
+  purchaseCostPaise Int
+  mrpPaise       Int
+  status         BatchStatus @default(ACTIVE)
+  createdAt      DateTime    @default(now())
+  stockMovements StockMovement[]
+  saleItems      SaleItem[]
+  purchaseItems  PurchaseItem[]
+
+  @@unique([branchId, medicineId, batchNumber])
+  @@index([branchId, medicineId, expiryDate, status])
+}
+
+model Purchase {
+  id             String         @id @default(cuid())
+  invoiceNumber  String
+  branchId       String
+  branch         Branch         @relation(fields: [branchId], references: [id])
+  supplierId     String
+  supplier       Supplier       @relation(fields: [supplierId], references: [id])
+  subtotalPaise  Int
+  taxPaise       Int
+  totalPaise     Int
+  paidPaise      Int            @default(0)
+  createdAt      DateTime       @default(now())
+  items          PurchaseItem[]
+
+  @@unique([branchId, invoiceNumber])
+}
+
+model PurchaseItem {
+  id                  String   @id @default(cuid())
+  purchaseId          String
+  purchase            Purchase @relation(fields: [purchaseId], references: [id])
+  medicineId          String
+  medicine            Medicine @relation(fields: [medicineId], references: [id])
+  batchId             String
+  batch               Batch    @relation(fields: [batchId], references: [id])
+  quantity            Int
+  freeQuantity        Int      @default(0)
+  unitCostPaise       Int
+  totalCostPaise      Int
+}
+
+model Sale {
+  id             String        @id @default(cuid())
+  idempotencyKey String?       @unique
+  invoiceNumber  String
+  branchId       String
+  branch         Branch        @relation(fields: [branchId], references: [id])
+  userId         String
+  user           User          @relation(fields: [userId], references: [id])
+  customerName   String?
+  customerPhone  String?
+  subtotalPaise  Int
+  discountPaise  Int
+  taxPaise       Int
+  totalPaise     Int
+  paidPaise      Int
+  paymentMethod  PaymentMethod
+  createdAt      DateTime      @default(now())
+  items          SaleItem[]
+
+  @@unique([branchId, invoiceNumber])
+  @@index([branchId, createdAt])
+}
+
+model SaleItem {
+  id              String   @id @default(cuid())
+  saleId          String
+  sale            Sale     @relation(fields: [saleId], references: [id])
+  medicineId      String
+  medicine        Medicine @relation(fields: [medicineId], references: [id])
+  batchId         String
+  batch           Batch   @relation(fields: [batchId], references: [id])
+  quantity        Int
+  unitPricePaise  Int
+  unitCostPaise   Int
+  discountPaise   Int
+  taxPaise        Int
+}
+
+model StockMovement {
+  id          String   @id @default(cuid())
+  branchId    String
+  medicineId  String
+  medicine    Medicine @relation(fields: [medicineId], references: [id])
+  batchId     String
+  batch       Batch   @relation(fields: [batchId], references: [id])
+  userId      String
+  type        String
+  quantity    Int
+  reason      String?
+  createdAt   DateTime @default(now())
+  @@index([branchId, createdAt])
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  action      String
+  entity      String
+  entityId    String
+  details     String
+  createdAt   DateTime @default(now())
+  @@index([createdAt])
+}
+
+model Notification {
+  id         String   @id @default(cuid())
+  key        String   @unique
+  branchId   String
+  type       String
+  title      String
+  message    String
+  readAt     DateTime?
+  createdAt  DateTime @default(now())
+  @@index([branchId, readAt, createdAt])
+}
